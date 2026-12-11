@@ -1,0 +1,290 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  TECHNICIAN
+  ADMIN
+}
+
+enum TechnicianStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum PricingMode {
+  FIXED
+  QUOTE
+}
+
+enum OrderStatus {
+  OPEN
+  QUOTING
+  TECHNICIAN_SELECTED
+  AWAITING_PAYMENT
+  PAID
+  IN_PROGRESS
+  AWAITING_CUSTOMER_CONFIRMATION
+  COMPLETED
+  CANCELLED
+  DISPUTED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum SettlementStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+}
+
+enum OtpPurpose {
+  LOGIN
+}
+
+model User {
+  id             String              @id @default(cuid())
+  phone          String              @unique
+  fullName       String?
+  role           Role                @default(CUSTOMER)
+  isActive       Boolean             @default(true)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  technician     TechnicianProfile?
+  customerOrders Order[]             @relation("CustomerOrders")
+  reviews        Review[]            @relation("CustomerReviews")
+}
+
+model TechnicianProfile {
+  id                 String               @id @default(cuid())
+  userId             String               @unique
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nationalIdEncrypted String?
+  specialtySummary   String?
+  experienceYears    Int?
+  status             TechnicianStatus     @default(PENDING)
+  rejectionReason    String?
+  reviewedById       String?
+  reviewedAt         DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  documents          TechnicianDocument[]
+  services           TechnicianService[]
+  areas              ServiceArea[]
+  offers             Offer[]
+  settlements        Settlement[]
+}
+
+model TechnicianDocument {
+  id            String            @id @default(cuid())
+  technicianId String
+  technician   TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+  kind          String
+  storageKey    String
+  status        String            @default("PENDING")
+  createdAt     DateTime          @default(now())
+}
+
+model Category {
+  id              String           @id @default(cuid())
+  name            String
+  slug            String           @unique
+  parentId        String?
+  parent          Category?        @relation("CategoryTree", fields: [parentId], references: [id])
+  children        Category[]       @relation("CategoryTree")
+  commissionBps   Int              @default(1000)
+  services        Service[]
+  commissionRule  CommissionRule?
+  createdAt       DateTime         @default(now())
+}
+
+model Service {
+  id                    String              @id @default(cuid())
+  categoryId            String
+  category              Category            @relation(fields: [categoryId], references: [id])
+  name                  String
+  slug                  String              @unique
+  description           String?
+  pricingMode           PricingMode
+  fixedPriceToman       BigInt?
+  minPriceToman         BigInt?
+  maxPriceToman         BigInt?
+  commissionBpsOverride Int?
+  isActive              Boolean             @default(true)
+  orders                Order[]
+  technicians           TechnicianService[]
+}
+
+model TechnicianService {
+  technicianId String
+  serviceId    String
+  technician   TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+  service      Service           @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([technicianId, serviceId])
+}
+
+model City {
+  id        String        @id @default(cuid())
+  province  String
+  name      String
+  slug      String        @unique
+  isActive  Boolean       @default(true)
+  areas     ServiceArea[]
+  orders    Order[]
+}
+
+model ServiceArea {
+  id            String            @id @default(cuid())
+  technicianId String
+  cityId        String
+  technician   TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+  city          City              @relation(fields: [cityId], references: [id])
+  district      String?
+
+  @@unique([technicianId, cityId, district])
+}
+
+model Order {
+  id                    String          @id @default(cuid())
+  orderNumber           Int             @unique @default(autoincrement())
+  customerId            String
+  customer              User            @relation("CustomerOrders", fields: [customerId], references: [id])
+  serviceId             String
+  service               Service         @relation(fields: [serviceId], references: [id])
+  cityId                String
+  city                  City            @relation(fields: [cityId], references: [id])
+  address               String
+  description           String
+  preferredAt           DateTime?
+  status                OrderStatus     @default(OPEN)
+  selectedTechnicianId  String?
+  finalPriceToman       BigInt?
+  commissionBpsSnapshot Int?
+  commissionToman       BigInt?
+  technicianNetToman   BigInt?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  offers                Offer[]
+  payments              Payment[]
+  settlement            Settlement?
+  events                OrderEvent[]
+  review                Review?
+  disputes              Dispute[]
+}
+
+model Offer {
+  id                String            @id @default(cuid())
+  orderId           String
+  order             Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  technicianId     String
+  technician        TechnicianProfile @relation(fields: [technicianId], references: [id])
+  amountToman       BigInt
+  note              String?
+  estimatedMinutes  Int?
+  expiresAt         DateTime
+  createdAt         DateTime          @default(now())
+
+  @@unique([orderId, technicianId])
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  orderId        String
+  order          Order         @relation(fields: [orderId], references: [id])
+  amountToman    BigInt
+  status         PaymentStatus @default(INITIATED)
+  gateway        String
+  authority      String?       @unique
+  referenceId    String?
+  idempotencyKey String        @unique
+  verifiedAt     DateTime?
+  createdAt      DateTime      @default(now())
+}
+
+model Settlement {
+  id            String            @id @default(cuid())
+  orderId       String            @unique
+  order         Order             @relation(fields: [orderId], references: [id])
+  technicianId String
+  technician    TechnicianProfile @relation(fields: [technicianId], references: [id])
+  grossToman    BigInt
+  commissionToman BigInt
+  netToman      BigInt
+  status        SettlementStatus  @default(PENDING)
+  paidAt        DateTime?
+  createdAt     DateTime          @default(now())
+}
+
+model CommissionRule {
+  id            String   @id @default(cuid())
+  categoryId    String   @unique
+  category      Category @relation(fields: [categoryId], references: [id])
+  commissionBps Int
+  effectiveFrom DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model OrderEvent {
+  id         String      @id @default(cuid())
+  orderId    String
+  order      Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actorId    String?
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  note       String?
+  createdAt  DateTime    @default(now())
+}
+
+model Review {
+  id           String   @id @default(cuid())
+  orderId      String   @unique
+  order        Order    @relation(fields: [orderId], references: [id])
+  customerId   String
+  customer     User     @relation("CustomerReviews", fields: [customerId], references: [id])
+  technicianId String
+  rating       Int
+  comment      String?
+  createdAt    DateTime @default(now())
+}
+
+model Dispute {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id])
+  openedById  String
+  reason      String
+  status      String   @default("OPEN")
+  resolution  String?
+  createdAt   DateTime @default(now())
+  resolvedAt  DateTime?
+}
+
+model OtpCode {
+  id         String     @id @default(cuid())
+  phone      String
+  codeHash   String
+  purpose    OtpPurpose @default(LOGIN)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int        @default(0)
+  createdAt  DateTime   @default(now())
+
+  @@index([phone, createdAt])
+}

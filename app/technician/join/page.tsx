@@ -1,0 +1,1 @@
+import Link from 'next/link';export default function Join(){return <main className="wrap"><div className="card"><h1>همکاری با فنیار</h1><p>ثبت‌نام و فعالیت رایگان است. پس از ورود، اطلاعات تخصص و مدارک را تکمیل کنید. فعال‌سازی دریافت سفارش منوط به تأیید مدیریت است.</p><Link className="btn" href="/login">شروع ثبت‌نام</Link></div></main>}

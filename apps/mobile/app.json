@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "فنیار",
+    "slug": "faniyar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "faniyar",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ir.faniyar.app"
+    },
+    "android": {
+      "package": "ir.faniyar.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0f766e"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "name": "فنیار"
+    },
+    "extra": {
+      "apiUrl": "https://YOUR-DOMAIN",
+      "eas": {
+        "projectId": "83444c8c-5722-4342-8e2f-c5a12bbf36c0"
+      }
+    }
+  }
+}
