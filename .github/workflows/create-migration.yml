@@ -27,8 +27,12 @@ jobs:
       - name: Generate Prisma migration
         run: |
           mkdir -p prisma/migrations/20261212000000_init
-            printf 'provider = "postgresql"\n' > prisma/migrations/migration_lock.toml
+          printf 'provider = "postgresql"\n' > prisma/migrations/migration_lock.toml
           npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > prisma/migrations/20261212000000_init/migration.sql
+
+      - name: Check migration
+        run: |
+          test -s prisma/migrations/20261212000000_init/migration.sql
 
       - name: Commit migration
         run: |
